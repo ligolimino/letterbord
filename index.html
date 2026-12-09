@@ -493,7 +493,9 @@
 
     function audioUrl(teken, groep) {
         const map = groep.map || "klanken";
-        const naam = AUDIO_ALIAS[teken] || teken;
+        // Hoofdletters gebruiken de klank van de kleine letter (A klinkt als a).
+        const klein = teken.toLowerCase();
+        const naam = AUDIO_ALIAS[klein] || klein;
         return BASIS_AUDIO + map + "/" + encodeURIComponent(naam) + ".mp3";
     }
 
