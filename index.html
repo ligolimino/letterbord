@@ -378,6 +378,12 @@
         inhoud.className = "inhoud";
         bord.appendChild(inhoud);
         let rijen = 0, lijnen = 0, kolommen = 1, laatsteRij = 0;
+        // Letters: binnen één bord overal dezelfde lettergrootte, afgestemd
+        // op het langste teken (eeuw even groot als uw). Getallen blijven
+        // per tegel geschaald.
+        const alleTekens = BORDEN[bordNaam].flatMap(g => g.lijn ? [] : (g.rijen ? g.rijen.flat() : (g.tekens || [])));
+        const langste = Math.max(1, ...alleTekens.filter(t => !/^\d+$/.test(t)).map(t => t.length));
+        const letterFactor = langste > 3 ? 0.3 : langste > 2 ? 0.38 : langste > 1 ? 0.46 : 0.5;
         BORDEN[bordNaam].forEach(groep => {
             if (groep.lijn) {
                 const l = document.createElement("div");
@@ -393,7 +399,8 @@
                     const g = groep.perTeken ? groep.perTeken[i] : groep;
                     const b = document.createElement("button");
                     b.className = "tegel" + (g.soort === "klinker" ? " klinker" : "") + (teken.length > 1 ? " breed" : "");
-                    if (teken.length > 2) b.style.fontSize = "calc(var(--t) * " + (teken.length > 3 ? 0.3 : 0.38) + ")";
+                    if (!/^\d+$/.test(teken)) b.style.fontSize = "calc(var(--t) * " + letterFactor + ")";
+                    else if (teken.length > 2) b.style.fontSize = "calc(var(--t) * " + (teken.length > 3 ? 0.3 : 0.38) + ")";
                     b.textContent = teken;
                     b.setAttribute("aria-label", teken);
                     b.addEventListener("click", () => kies(teken, g));
