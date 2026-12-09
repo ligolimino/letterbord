@@ -75,6 +75,9 @@
     [data-uitlijning="spreiden"] .rij { justify-content: space-between; }
     [data-uitlijning="spreiden"] .rij.alleen { justify-content: center; }
     [data-uitlijning="uitrekken"] .rij .tegel { flex: 1 1 0; }
+    /* Een rij die met ~ begint, wordt niet uitgerekt maar gecentreerd. */
+    .rij.midden-rij { justify-content: center; }
+    [data-uitlijning="uitrekken"] .rij.midden-rij .tegel { flex: 0 0 var(--t); }
 
     /* Decoratieve vlekken in de hoeken, zoals in het Genially-bord */
     .vlek { position: absolute; pointer-events: none; }
@@ -314,6 +317,9 @@
                 groepen.push({ lijn: rij === "=" ? "donker" : "licht" });
                 return;
             }
+            // ~ vooraan: deze rij niet uitrekken, maar centreren.
+            const midden = rij.startsWith("~");
+            if (midden) rij = rij.slice(1);
             const tekens = rij.split(",").map(t => t.trim()).filter(Boolean);
             if (!tekens.length) return;
             // Elk teken krijgt zijn eigen kleur en geluidsmap.
@@ -322,12 +328,12 @@
                     soort: KLINKERS.has(t.toLowerCase()) ? "klinker" : "medeklinker",
                     map: /^\d+$/.test(t) ? "getallen" : "klanken"
                 };
-                if (i === 0) groepen.push({ rij: [] });
+                if (i === 0) groepen.push({ rij: [], midden });
                 groepen[groepen.length - 1].rij.push({ teken: t, groep });
             });
         });
         // Omzetten naar het gewone formaat: per rij één groep met per-teken info.
-        return groepen.map(g => g.lijn ? g : { rijen: [g.rij.map(x => x.teken)], perTeken: g.rij.map(x => x.groep) });
+        return groepen.map(g => g.lijn ? g : { rijen: [g.rij.map(x => x.teken)], perTeken: g.rij.map(x => x.groep), midden: g.midden });
     }
 
     const params = new URLSearchParams(location.search);
@@ -378,11 +384,14 @@
         inhoud.className = "inhoud";
         bord.appendChild(inhoud);
         let rijen = 0, lijnen = 0, kolommen = 1, laatsteRij = 0;
-        // Letters: binnen één bord overal dezelfde lettergrootte, afgestemd
-        // op het langste teken (eeuw even groot als uw). Getallen blijven
-        // per tegel geschaald.
-        const alleTekens = BORDEN[bordNaam].flatMap(g => g.lijn ? [] : (g.rijen ? g.rijen.flat() : (g.tekens || [])));
-        const langste = Math.max(1, ...alleTekens.filter(t => !/^\d+$/.test(t)).map(t => t.length));
+        // Binnen één bord overal dezelfde lettergrootte, afgestemd op het
+        // langste teken in een tegel van gewone breedte (eeuw even groot als
+        // uw). Bij uitrekken telt een tegel die alleen op zijn rij staat niet
+        // mee: die is breed genoeg (100 even groot als 10).
+        const alleRijen = BORDEN[bordNaam].flatMap(g => g.lijn ? [] : rijenVan(g, breedScherm).map(r => ({ r, midden: g.midden })));
+        const maxKol = Math.max(1, ...alleRijen.map(x => x.r.length));
+        const gewoon = alleRijen.filter(x => uitlijning !== "uitrekken" || x.midden || x.r.length * 2 > maxKol);
+        const langste = Math.max(1, ...(gewoon.length ? gewoon : alleRijen).flatMap(x => x.r).map(t => t.length));
         const letterFactor = langste > 3 ? 0.3 : langste > 2 ? 0.38 : langste > 1 ? 0.46 : 0.5;
         BORDEN[bordNaam].forEach(groep => {
             if (groep.lijn) {
@@ -394,13 +403,12 @@
             }
             rijenVan(groep, breedScherm).forEach(rij => {
                 const r = document.createElement("div");
-                r.className = "rij" + (rij.length === 1 ? " alleen" : "");
+                r.className = "rij" + (rij.length === 1 ? " alleen" : "") + (groep.midden ? " midden-rij" : "");
                 rij.forEach((teken, i) => {
                     const g = groep.perTeken ? groep.perTeken[i] : groep;
                     const b = document.createElement("button");
                     b.className = "tegel" + (g.soort === "klinker" ? " klinker" : "") + (teken.length > 1 ? " breed" : "");
-                    if (!/^\d+$/.test(teken)) b.style.fontSize = "calc(var(--t) * " + letterFactor + ")";
-                    else if (teken.length > 2) b.style.fontSize = "calc(var(--t) * " + (teken.length > 3 ? 0.3 : 0.38) + ")";
+                    b.style.fontSize = "calc(var(--t) * " + letterFactor + ")";
                     b.textContent = teken;
                     b.setAttribute("aria-label", teken);
                     b.addEventListener("click", () => kies(teken, g));
