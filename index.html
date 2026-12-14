@@ -251,6 +251,7 @@
          &modus=lezen      klik = klank
          &modus=groot      klik = klank + grote letter
          &modus=schrijven  klik = klank + schrijffilmpje
+         &modus=uitspraak  klik = uitspraakfilmpje (met eigen geluid)
        Voorbeeld: index.html?bord=getallen&modus=schrijven
 
        Een eigen bord (zo maakt de createpagina het):
@@ -265,6 +266,7 @@
     const ASSETS = "https://ligolimino.github.io/assets/";
     const BASIS_AUDIO = ASSETS + "audio/";
     const BASIS_VIDEO = ASSETS + "video/schrijven/";
+    const BASIS_UITSPRAAK = ASSETS + "video/uitspraak/";
 
     // Afwijkende geluidsbestanden (teken -> bestandsnaam zonder .mp3)
     const AUDIO_ALIAS = { ij: "ij-ei", ei: "ij-ei", au: "ou" };
@@ -343,11 +345,11 @@
         if (bord.some(g => g.rijen)) BORDEN.eigen = bord;
     }
     const bordNaam = BORDEN.eigen ? "eigen" : (BORDEN[params.get("bord")] ? params.get("bord") : "letters");
-    const modus = ["lezen", "groot", "schrijven"].includes(params.get("modus")) ? params.get("modus") : "schrijven";
+    const modus = ["lezen", "groot", "schrijven", "uitspraak"].includes(params.get("modus")) ? params.get("modus") : "schrijven";
     // Icoontje: standaard volgens de werking, of zelf gekozen met icoon=.
-    const icoonNaam = ["lezen", "luisteren", "schrijven", "geen"].includes(params.get("icoon"))
+    const icoonNaam = ["lezen", "luisteren", "schrijven", "uitspraak", "geen"].includes(params.get("icoon"))
         ? params.get("icoon")
-        : { lezen: "luisteren", groot: "lezen", schrijven: "schrijven" }[modus];
+        : { lezen: "luisteren", groot: "lezen", schrijven: "schrijven", uitspraak: "uitspraak" }[modus];
     // Uitlijning van rijen die niet vol zijn: links, midden of rechts.
     const uitlijning = ["links", "rechts", "spreiden", "uitrekken"].includes(params.get("uitlijning")) ? params.get("uitlijning") : "midden";
     document.documentElement.dataset.uitlijning = uitlijning;
@@ -364,7 +366,9 @@
         // oor met geluidsgolfjes (luisteren)
         luisteren: '<svg viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M50 30a15 15 0 1 1 27 9c-4 4-7 6-7 12 0 7-5 11-10 11s-8-3-9-6"/><path d="M58 31a7 7 0 1 1 12 4c-2 2-4 3-4 7"/><path d="M38 24c-4 5-4 13 0 18M31 18c-7 9-7 22 0 31"/></svg>',
         // potlood dat een lijn schrijft (schrijven)
-        schrijven: '<svg viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M8 66c6-8 10-14 14-14s2 12 7 12 8-16 13-16 3 14 8 14 6-6 10-9"/><path d="M66 50l38-38a5 5 0 0 1 7 7L73 57l-10 3z"/><path d="M99 17l7 7"/><path d="M66 50l7 7"/></svg>'
+        schrijven: '<svg viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M8 66c6-8 10-14 14-14s2 12 7 12 8-16 13-16 3 14 8 14 6-6 10-9"/><path d="M66 50l38-38a5 5 0 0 1 7 7L73 57l-10 3z"/><path d="M99 17l7 7"/><path d="M66 50l7 7"/></svg>',
+        // mond met geluidsgolfjes (uitspraak)
+        uitspraak: '<svg viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M30 40c8-11 17-15 25-11 8-4 17 0 25 11-8 13-16 19-25 19s-17-6-25-19z"/><path d="M38 40c7 3 12 4 17 4s10-1 17-4"/><path d="M38 40c7 6 12 9 17 9s10-3 17-9"/><path d="M90 32c3 5 3 11 0 16M97 26c6 8 6 20 0 28"/></svg>'
     };
 
     let indeling = null;   // { rijen, lijnen, kolommen }
@@ -543,6 +547,8 @@
     }
 
     function laadAlles() {
+        // Bij uitspraakfilmpjes zit het geluid in het filmpje zelf.
+        if (modus === "uitspraak") return;
         const urls = [];
         BORDEN[bordNaam].forEach(g => {
             if (g.lijn) return;
@@ -598,6 +604,10 @@
         } else if (modus === "groot") {
             toonLetter(teken, groep);
             naVenster();
+        } else if (modus === "uitspraak") {
+            // Het filmpje heeft zelf geluid: geen aparte klank, behalve als
+            // er voor dit teken nog geen filmpje is (dan grote letter + klank).
+            toonVideo(teken, groep, () => {}, () => naVenster());
         } else {
             toonVideo(teken, groep, naVenster);
             // Laadt het filmpje traag, dan toch niet langer dan even wachten.
@@ -609,6 +619,7 @@
         kaart.className = "kaart letter";
         kaart.style.aspectRatio = "";
         kaart.style.width = "";
+        kaart.style.borderRadius = "";
         kaart.innerHTML = "";
         const g = document.createElement("div");
         g.className = "groot" + (groep.soort === "klinker" ? " klinker" : "");
@@ -634,10 +645,10 @@
     }
     window.addEventListener("resize", pasGrootAan);
 
-    function maakVideo(naam) {
+    function maakVideo(url, metGeluid) {
         const v = document.createElement("video");
-        v.src = BASIS_VIDEO + encodeURIComponent(naam) + ".mp4";
-        v.muted = true;
+        v.src = url;
+        v.muted = !metGeluid;
         v.playsInline = true;
         v.setAttribute("playsinline", "");
         v.setAttribute("webkit-playsinline", "");
@@ -650,8 +661,19 @@
     // daarna dat van het tweede, naast elkaar - zoals je het getal schrijft.
     // Schrijffilmpje van één letter, klank of cijfer. Getallen vanaf 10
     // krijgen geen filmpje maar het grote getal.
-    function toonVideo(teken, groep, bijStart) {
-        if (groep.map === "getallen" && teken.length > 1) {
+    // Uitspraakfilmpjes: dezelfde bestandsnamen als de klanken (ij en ei
+    // delen ij-ei.mp4), getallen in een eigen map. Ze spelen met geluid
+    // af, en de kaart neemt de vorm van het filmpje aan.
+    function uitspraakUrl(teken, groep) {
+        const klein = teken.toLowerCase();
+        const naam = AUDIO_ALIAS[klein] || klein;
+        const map = groep.map === "getallen" ? "getallen/" : "";
+        return BASIS_UITSPRAAK + map + encodeURIComponent(naam) + ".mp4";
+    }
+
+    function toonVideo(teken, groep, bijStart, bijGeenFilm) {
+        const uitspraak = modus === "uitspraak";
+        if (!uitspraak && groep.map === "getallen" && teken.length > 1) {
             toonLetter(teken, groep);
             bijStart();
             return;
@@ -659,8 +681,22 @@
         kaart.className = "kaart film";
         kaart.style.aspectRatio = "";
         kaart.style.width = "";
+        kaart.style.borderRadius = "";
         kaart.innerHTML = "";
-        const v = maakVideo(teken);
+        const v = uitspraak
+            ? maakVideo(uitspraakUrl(teken, groep), true)
+            : maakVideo(BASIS_VIDEO + encodeURIComponent(teken) + ".mp4", false);
+        if (uitspraak) {
+            v.addEventListener("loadedmetadata", () => {
+                if (!v.videoWidth || !v.videoHeight) return;
+                const verhouding = v.videoWidth / v.videoHeight;
+                kaart.style.aspectRatio = v.videoWidth + " / " + v.videoHeight;
+                // Staande filmpjes niet hoger dan het scherm.
+                kaart.style.width = "min(90vw, " + (80 * verhouding).toFixed(2) + "vh)";
+                // Afgeronde hoeken overal even rond, ook bij een langwerpige kaart.
+                kaart.style.borderRadius = "clamp(14px, 4vmin, 32px)";
+            }, { once: true });
+        }
 
         const opnieuw = document.createElement("button");
         opnieuw.className = "opnieuw";
@@ -673,7 +709,7 @@
         // De klank start samen met het eerste beeld van het filmpje.
         v.addEventListener("playing", bijStart, { once: true });
         // Nog geen filmpje voor dit teken? Dan tonen we de grote letter.
-        v.addEventListener("error", () => { toonLetter(teken, groep); bijStart(); }, { once: true });
+        v.addEventListener("error", () => { toonLetter(teken, groep); (bijGeenFilm || bijStart)(); }, { once: true });
         opnieuw.addEventListener("click", e => { e.stopPropagation(); speel(); });
         kaart.appendChild(v);
         kaart.appendChild(opnieuw);
