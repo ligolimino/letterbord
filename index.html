@@ -266,7 +266,7 @@
     const ASSETS = "https://ligolimino.github.io/assets/";
     const BASIS_AUDIO = ASSETS + "audio/";
     const BASIS_VIDEO = ASSETS + "video/schrijven/";
-    const BASIS_UITSPRAAK = ASSETS + "video/uitspraak/";
+    const BASIS_UITSPRAAK = "https://letterlab-beelden.alfacbelimino1.workers.dev/video/uitspraak/";
 
     // Afwijkende geluidsbestanden (teken -> bestandsnaam zonder .mp3)
     const AUDIO_ALIAS = { ij: "ij-ei", ei: "ij-ei", au: "ou" };
@@ -687,6 +687,7 @@
             ? maakVideo(uitspraakUrl(teken, groep), true)
             : maakVideo(BASIS_VIDEO + encodeURIComponent(teken) + ".mp4", false);
         if (uitspraak) {
+			v.loop = true;
             v.addEventListener("loadedmetadata", () => {
                 if (!v.videoWidth || !v.videoHeight) return;
                 const verhouding = v.videoWidth / v.videoHeight;
