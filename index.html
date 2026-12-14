@@ -177,6 +177,7 @@
         font-weight: 400;
         color: var(--medeklinker);
         padding-bottom: 4%;
+        white-space: nowrap;
     }
     .groot.klinker { color: var(--klinker); }
     .kaart.film { background: #fff; isolation: isolate; }
@@ -613,8 +614,25 @@
         g.className = "groot" + (groep.soort === "klinker" ? " klinker" : "");
         g.textContent = teken;
         kaart.appendChild(g);
+        pasGrootAan();
         openOverlay();
     }
+
+    // Lange klanken (eeuw, ieuw) of getallen (100) passen niet altijd in
+    // de kaart: dan wordt de grote letter net zo veel kleiner dat ze er
+    // met wat ruimte rondom volledig in past. Korte tekens blijven even groot.
+    function pasGrootAan() {
+        const g = kaart.querySelector(".groot");
+        if (!g) return;
+        g.style.fontSize = "";
+        const ruimte = kaart.clientWidth * 0.86;
+        const breedte = g.offsetWidth;
+        if (breedte > ruimte) {
+            const huidig = parseFloat(getComputedStyle(g).fontSize);
+            g.style.fontSize = (huidig * ruimte / breedte) + "px";
+        }
+    }
+    window.addEventListener("resize", pasGrootAan);
 
     function maakVideo(naam) {
         const v = document.createElement("video");
